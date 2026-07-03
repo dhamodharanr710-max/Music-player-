@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InstrumentPlay 3D — Learn Music by Ear and Hand</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+
+  :root{
+    --stage:#15111a;
+    --stage-2:#1d1722;
+    --walnut:#3c2a20;
+    --walnut-light:#5a3f2e;
+    --brass:#c9a15c;
+    --brass-bright:#e8c789;
+    --cream:#f4eedd;
+    --teal:#2e5e55;
+    --teal-bright:#4a8f80;
+    --red:#c9573f;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--stage);
+    font-family:'Inter',sans-serif;
+    color:var(--cream);
+    overflow:hidden;
+  }
+
+  #app{ display:flex; flex-direction:column; height:100vh; width:100vw; }
+
+  header{
+    padding:14px 18px 10px;
+    background:linear-gradient(180deg, var(--stage-2), var(--stage));
+    border-bottom:1px solid rgba(201,161,92,0.25);
+    z-index:5;
+  }
+
+  .title-row{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+
+  h1{
+    font-family:'Fraunces',serif;
+    font-weight:700;
+    font-size:22px;
+    margin:0;
+    letter-spacing:0.3px;
+    color:var(--brass-bright);
+  }
+  h1 span{ color:var(--cream); font-weight:500; opacity:0.85; font-size:14px; margin-left:8px; }
+
+  .stats{ display:flex; gap:14px; font-size:13px; color:var(--cream); opacity:0.85; }
+  .stats b{ color:var(--brass-bright); font-family:'Fraunces',serif; font-size:16px; }
+
+  .controls-row{
+    display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; align-items:center;
+  }
+
+  .tab-group{ display:flex; gap:6px; background:rgba(0,0,0,0.25); padding:4px; border-radius:10px; }
+
+  button.tab{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:13px;
+    background:transparent; color:var(--cream); opacity:0.7;
+    border:none; padding:7px 14px; border-radius:7px; cursor:pointer;
+    transition:all 0.18s ease;
+  }
+  button.tab.active{ background:var(--brass); color:var(--stage); opacity:1; }
+  button.tab:hover{ opacity:1; }
+
+  .mode-group{ display:flex; gap:6px; margin-left:auto; align-items:center; }
+
+  button.pill{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:13px;
+    background:rgba(201,161,92,0.12); color:var(--brass-bright);
+    border:1px solid rgba(201,161,92,0.4); padding:7px 14px; border-radius:20px; cursor:pointer;
+    transition:all 0.18s ease;
+  }
+  button.pill:hover{ background:rgba(201,161,92,0.25); }
+  button.pill.on{ background:var(--teal); color:var(--cream); border-color:var(--teal-bright); }
+  button.pill:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  #canvas-wrap{ position:relative; flex:1; min-height:0; }
+  canvas{ display:block; width:100%; height:100%; }
+
+  #banner{
+    position:absolute; top:16px; left:50%; transform:translateX(-50%);
+    background:rgba(21,17,26,0.85); border:1px solid rgba(201,161,92,0.4);
+    padding:9px 20px; border-radius:10px; font-size:14px; font-weight:600;
+    color:var(--cream); pointer-events:none; opacity:0; transition:opacity 0.25s ease;
+    text-align:center; max-width:80%;
+  }
+  #banner.show{ opacity:1; }
+  #banner.good{ border-color:var(--teal-bright); color:#a8e0d3; }
+  #banner.bad{ border-color:var(--red); color:#f0b3a3; }
+
+  #note-label{
+    position:absolute; bottom:18px; left:50%; transform:translateX(-50%);
+    font-family:'Fraunces',serif; font-size:15px; color:var(--brass-bright);
+    background:rgba(21,17,26,0.7); padding:6px 16px; border-radius:8px;
+    opacity:0; transition:opacity 0.15s ease; pointer-events:none;
+  }
+  #note-label.show{ opacity:1; }
+
+  footer{
+    padding:8px 18px; font-size:12px; color:var(--cream); opacity:0.55;
+    text-align:center; background:var(--stage-2); border-top:1px solid rgba(201,161,92,0.15);
+  }
+
+  @media (max-width:640px){
+    h1{ font-size:18px; }
+    h1 span{ display:block; margin:2px 0 0; }
+    .mode-group{ margin-left:0; width:100%; justify-content:flex-start; }
+    .controls-row{ flex-direction:column; align-items:flex-start; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title-row">
+      <h1>InstrumentPlay 3D <span>learn notes by touch and ear</span></h1>
+      <div class="stats">
+        <div>Level <b id="stat-level">1</b></div>
+        <div>Score <b id="stat-score">0</b></div>
+        <div>Best <b id="stat-best">0</b></div>
+      </div>
+    </div>
+    <div class="controls-row">
+      <div class="tab-group" id="instrument-tabs">
+        <button class="tab active" data-instrument="piano">Piano</button>
+        <button class="tab" data-instrument="xylophone">Xylophone</button>
+        <button class="tab" data-instrument="drums">Drum Kit</button>
+      </div>
+      <div class="mode-group">
+        <button class="pill" id="labels-toggle">Show Note Names</button>
+        <button class="pill" id="mode-toggle">Start Learn Mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="canvas-wrap">
+    <div id="banner"></div>
+    <div id="note-label"></div>
+  </div>
+
+  <footer>Tap or click the keys, bars, or pads to play. In Learn Mode, watch the sequence light up, then repeat it back.</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  // ---------- AUDIO ENGINE ----------
+  let actx = null;
+  function audioCtx(){
+    if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended') actx.resume();
+    return actx;
+  }
+
+  function playTone(freq, duration, type, gainLevel){
+    const ctx = audioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainLevel||0.35, now+0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now+duration);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now+duration+0.05);
+  }
+
+  let noiseBuffer = null;
+  function getNoiseBuffer(){
+    const ctx = audioCtx();
+    if(noiseBuffer) return noiseBuffer;
+    const len = ctx.sampleRate*1;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<len;i++) data[i] = Math.random()*2-1;
+    noiseBuffer = buf;
+    return buf;
+  }
+
+  function playNoise(duration, filterFreq, gainLevel){
+    const ctx = audioCtx();
+    const src = ctx.createBufferSource();
+    src.buffer = getNoiseBuffer();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = filterFreq||4000;
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(gainLevel||0.35, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now+duration);
+    src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    src.start(now); src.stop(now+duration+0.05);
+  }
+
+  function playKick(){
+    const ctx = audioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type='sine';
+    const now = ctx.currentTime;
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.exponentialRampToValueAtTime(45, now+0.28);
+    gain.gain.setValueAtTime(0.9, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now+0.32);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(now); osc.stop(now+0.35);
+  }
+
+  function playSound(def){
+    if(def.kind==='kick') playKick();
+    else if(def.kind==='noise') playNoise(def.dur, def.filter, def.gain);
+    else playTone(def.freq, def.dur||0.6, def.type||'sine', def.gain||0.35);
+  }
+
+  // ---------- NOTE DATA ----------
+  function noteFreq(semitoneFromC4){
+    return 261.63 * Math.pow(2, semitoneFromC4/12);
+  }
+  const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+  const PIANO_WHITE = [0,2,4,5,7,9,11,12]; // C D E F G A B C
+  const PIANO_BLACK = [1,3,null,6,8,10,null]; // gaps at position 2 and 6 (no black between E-F, B-C)
+
+  const XYLO_NOTES = [0,2,4,5,7,9,11,12];
+  const XYLO_COLORS = [0xc9573f,0xd98a3f,0xd9c33f,0x7fb84a,0x4a9fb8,0x4a6fb8,0x8a4ab8,0xb84a8a];
+
+  const DRUM_DEFS = [
+    {name:'Kick',   kind:'kick', color:0x3c2a20},
+    {name:'Snare',  kind:'noise', filter:1800, dur:0.18, gain:0.5, color:0xc9a15c},
+    {name:'Hi-Hat', kind:'noise', filter:9000, dur:0.08, gain:0.3, color:0xe8c789},
+    {name:'Tom 1',  kind:'sine_perc', freq:180, dur:0.35, color:0x4a8f80},
+    {name:'Tom 2',  kind:'sine_perc', freq:120, dur:0.4, color:0x2e5e55},
+    {name:'Crash',  kind:'noise', filter:6000, dur:0.9, gain:0.28, color:0xc9573f},
+  ];
+
+  function playDrumDef(d){
+    if(d.kind==='kick') playKick();
+    else if(d.kind==='noise') playNoise(d.dur, d.filter, d.gain);
+    else if(d.kind==='sine_perc') playTone(d.freq, d.dur, 'sine', 0.45);
+  }
+
+  // ---------- THREE.JS SETUP ----------
+  const wrap = document.getElementById('canvas-wrap');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x15111a);
+  scene.fog = new THREE.Fog(0x15111a, 12, 30);
+
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  const renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  wrap.appendChild(renderer.domElement);
+
+  const ambient = new THREE.AmbientLight(0xfff2e0, 0.55);
+  scene.add(ambient);
+  const spot = new THREE.SpotLight(0xffe9c2, 1.1, 30, Math.PI/4, 0.4);
+  spot.position.set(0, 9, 6);
+  scene.add(spot);
+  const fillLight = new THREE.DirectionalLight(0x88aaff, 0.25);
+  fillLight.position.set(-5,4,-3);
+  scene.add(fillLight);
+
+  const floorGeo = new THREE.PlaneGeometry(40,40);
+  const floorMat = new THREE.MeshStandardMaterial({color:0x1d1722, roughness:0.9});
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI/2;
+  floor.position.y = -1.2;
+  scene.add(floor);
+
+  function resize(){
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    camera.aspect = w/h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w,h);
+  }
+  window.addEventListener('resize', resize);
+
+  const instrumentGroup = new THREE.Group();
+  scene.add(instrumentGroup);
+
+  let keyObjects = []; // {mesh, note, def, baseY, pressUntil}
+
+  function clearInstrument(){
+    while(instrumentGroup.children.length){
+      const c = instrumentGroup.children[0];
+      instrumentGroup.remove(c);
+    }
+    keyObjects = [];
+  }
+
+  // ---------- BUILDERS ----------
+  function buildPiano(){
+    clearInstrument();
+    camera.position.set(0, 5.2, 6.2);
+    camera.lookAt(0,-0.3,0);
+
+    const whiteW = 0.72, whiteD = 3.2, whiteH = 0.35;
+    const total = PIANO_WHITE.length;
+    const startX = -((total-1)*whiteW)/2;
+
+    PIANO_WHITE.forEach((semi, i)=>{
+      const geo = new THREE.BoxGeometry(whiteW*0.94, whiteH, whiteD);
+      const mat = new THREE.MeshStandardMaterial({color:0xf4eedd, roughness:0.35, metalness:0.05});
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(startX + i*whiteW, 0, 0);
+      instrumentGroup.add(mesh);
+      const name = NAMES[semi%12] + (semi>=12?'5':'4');
+      keyObjects.push({
+        mesh, baseY:0, pressUntil:0,
+        note:name,
+        def:{freq:noteFreq(semi), dur:0.7, type:'triangle', gain:0.32},
+        color:0xf4eedd, pressColor:0xc9a15c
+      });
+    });
+
+    PIANO_BLACK.forEach((semi, i)=>{
+      if(semi===null) return;
+      const geo = new THREE.BoxGeometry(whiteW*0.55, whiteH*1.3, whiteD*0.6);
+      const mat = new THREE.MeshStandardMaterial({color:0x15111a, roughness:0.4});
+      const mesh = new THREE.Mesh(geo, mat);
+      const x = startX + i*whiteW + whiteW/2;
+      mesh.position.set(x, whiteH*0.6, -whiteD*0.2);
+      instrumentGroup.add(mesh);
+      const name = NAMES[semi%12] + '4';
+      keyObjects.push({
+        mesh, baseY:whiteH*0.6, pressUntil:0,
+        note:name,
+        def:{freq:noteFreq(semi), dur:0.7, type:'triangle', gain:0.3},
+        color:0x15111a, pressColor:0x5a3f2e
+      });
+    });
+
+    const standGeo = new THREE.BoxGeometry(total*whiteW+0.6, 0.5, whiteD+0.6);
+    const standMat = new THREE.MeshStandardMaterial({color:0x3c2a20, roughness:0.6});
+    const stand = new THREE.Mesh(standGeo, standMat);
+    stand.position.set(0, -0.45, 0);
+    instrumentGroup.add(stand);
+  }
+
+  function buildXylophone(){
+    clearInstrument();
+    camera.position.set(0, 5.6, 5.2);
+    camera.lookAt(0,-0.4,0);
+
+    const n = XYLO_NOTES.length;
+    const spacing = 0.85;
+    const startX = -((n-1)*spacing)/2;
+    const baseLen = 3.0;
+
+    XYLO_NOTES.forEach((semi, i)=>{
+      const len = baseLen - i*0.22;
+      const geo = new THREE.BoxGeometry(0.62, 0.22, len);
+      const mat = new THREE.MeshStandardMaterial({color:XYLO_COLORS[i], roughness:0.4, metalness:0.15});
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(startX+i*spacing, 0, 0);
+      instrumentGroup.add(mesh);
+      const name = NAMES[semi%12] + (semi>=12?'5':'4');
+      keyObjects.push({
+        mesh, baseY:0, pressUntil:0,
+        note:name,
+        def:{freq:noteFreq(semi)*2, dur:0.9, type:'sine', gain:0.3},
+        color:XYLO_COLORS[i], pressColor:0xffffff
+      });
+    });
+
+    const frameGeo = new THREE.BoxGeometry(n*spacing+0.6, 0.4, baseLen+0.5);
+    const frameMat = new THREE.MeshStandardMaterial({color:0x3c2a20, roughness:0.7});
+    const frame = new THREE.Mesh(frameGeo, frameMat);
+    frame.position.set(0,-0.35,0);
+    instrumentGroup.add(frame);
+  }
+
+  function buildDrums(){
+    clearInstrument();
+    camera.position.set(0, 6.4, 6.0);
+    camera.lookAt(0,-0.2,0);
+
+    const positions = [
+      [0,0,1.1],[-1.7,0,0.4],[1.7,0,0.4],[-2.6,0,-0.9],[2.6,0,-0.9],[0,0.4,-1.9]
+    ];
+    DRUM_DEFS.forEach((d,i)=>{
+      const radius = i===0?0.95:(i===5?0.7:0.62);
+      const geo = new THREE.CylinderGeometry(radius, radius, 0.28, 32);
+      const mat = new THREE.MeshStandardMaterial({color:d.color, roughness:0.35, metalness:0.2});
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(positions[i][0], positions[i][1], positions[i][2]);
+      instrumentGroup.add(mesh);
+      keyObjects.push({
+        mesh, baseY:positions[i][1], pressUntil:0,
+        note:d.name,
+        def:d,
+        isDrum:true,
+        color:d.color, pressColor:0xffffff
+      });
+    });
+  }
+
+  const BUILDERS = { piano: buildPiano, xylophone: buildXylophone, drums: buildDrums };
+
+  // ---------- INTERACTION ----------
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let inputLocked = false; // locked during sequence playback
+
+  function pressKey(k, fromSystem){
+    if(!fromSystem && inputLocked) return;
+    const ctx = audioCtx();
+    if(k.isDrum) playDrumDef(k.def); else playTone(k.def.freq, k.def.dur, k.def.type, k.def.gain);
+    k.pressUntil = performance.now() + 160;
+    showNoteLabel(k.note);
+    if(!fromSystem) handlePlayerInput(k);
+  }
+
+  function getKeyFromEvent(clientX, clientY){
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((clientX-rect.left)/rect.width)*2-1;
+    pointer.y = -((clientY-rect.top)/rect.height)*2+1;
+    raycaster.setFromCamera(pointer, camera);
+    const meshes = keyObjects.map(k=>k.mesh);
+    const hits = raycaster.intersectObjects(meshes);
+    if(hits.length===0) return null;
+    return keyObjects.find(k=>k.mesh===hits[0].object);
+  }
+
+  renderer.domElement.addEventListener('pointerdown', (e)=>{
+    const k = getKeyFromEvent(e.clientX, e.clientY);
+    if(k) pressKey(k, false);
+  });
+
+  // ---------- NOTE LABEL ----------
+  let labelsOn = false;
+  const noteLabelEl = document.getElementById('note-label');
+  let labelTimeout = null;
+  function showNoteLabel(name){
+    if(!labelsOn) return;
+    noteLabelEl.textContent = name;
+    noteLabelEl.classList.add('show');
+    clearTimeout(labelTimeout);
+    labelTimeout = setTimeout(()=>noteLabelEl.classList.remove('show'), 500);
+  }
+
+  document.getElementById('labels-toggle').addEventListener('click', (e)=>{
+    labelsOn = !labelsOn;
+    e.target.classList.toggle('on', labelsOn);
+    e.target.textContent = labelsOn ? 'Hide Note Names' : 'Show Note Names';
+  });
+
+  // ---------- ANIMATION LOOP ----------
+  function animate(){
+    requestAnimationFrame(animate);
+    const now = performance.now();
+    keyObjects.forEach(k=>{
+      const pressed = now < k.pressUntil;
+      const targetY = pressed ? k.baseY - (k.isDrum?0.06:0.08) : k.baseY;
+      k.mesh.position.y += (targetY - k.mesh.position.y)*0.4;
+      const targetColor = pressed ? k.pressColor : k.color;
+      k.mesh.material.color.lerp(new THREE.Color(targetColor), pressed?0.5:0.15);
+    });
+    renderer.render(scene, camera);
+  }
+
+  // ---------- INSTRUMENT TABS ----------
+  let currentInstrument = 'piano';
+  document.getElementById('instrument-tabs').addEventListener('click', (e)=>{
+    const btn = e.target.closest('.tab');
+    if(!btn) return;
+    document.querySelectorAll('#instrument-tabs .tab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentInstrument = btn.dataset.instrument;
+    BUILDERS[currentInstrument]();
+    if(learnModeOn) stopLearnMode(true);
+  });
+
+  // ---------- LEARN MODE (Simon-says) ----------
+  let learnModeOn = false;
+  let sequence = [];
+  let playerStep = 0;
+  let level = 1;
+  let score = 0;
+  let best = 0;
+  const banner = document.getElementById('banner');
+
+  function updateStats(){
+    document.getElementById('stat-level').textContent = level;
+    document.getElementById('stat-score').textContent = score;
+    document.getElementById('stat-best').textContent = best;
+  }
+
+  function showBanner(text, cls){
+    banner.textContent = text;
+    banner.className = 'show' + (cls?(' '+cls):'');
+    clearTimeout(showBanner._t);
+    showBanner._t = setTimeout(()=>banner.classList.remove('show'), 1600);
+  }
+
+  function startLearnMode(){
+    learnModeOn = true;
+    level = 1; score = 0; sequence = []; playerStep = 0;
+    document.getElementById('mode-toggle').textContent = 'Stop Learn Mode';
+    document.getElementById('mode-toggle').classList.add('on');
+    updateStats();
+    nextRound();
+  }
+
+  function stopLearnMode(silent){
+    learnModeOn = false;
+    inputLocked = false;
+    document.getElementById('mode-toggle').textContent = 'Start Learn Mode';
+    document.getElementById('mode-toggle').classList.remove('on');
+    if(!silent) showBanner('Learn Mode stopped. Free play unlocked.', '');
+  }
+
+  document.getElementById('mode-toggle').addEventListener('click', ()=>{
+    if(learnModeOn) stopLearnMode(false); else startLearnMode();
+  });
+
+  function nextRound(){
+    const idx = Math.floor(Math.random()*keyObjects.length);
+    sequence.push(idx);
+    playerStep = 0;
+    showBanner('Watch closely — Level ' + level, '');
+    inputLocked = true;
+    playSequence(0);
+  }
+
+  function playSequence(i){
+    if(i >= sequence.length){
+      inputLocked = false;
+      showBanner('Your turn — repeat it back', '');
+      return;
+    }
+    const k = keyObjects[sequence[i]];
+    setTimeout(()=>{
+      pressKey(k, true);
+      setTimeout(()=>playSequence(i+1), 550);
+    }, i===0?300:0);
+  }
+
+  function handlePlayerInput(k){
+    if(!learnModeOn) return;
+    const idx = keyObjects.indexOf(k);
+    const expected = sequence[playerStep];
+    if(idx === expected){
+      playerStep++;
+      score += 10;
+      updateStats();
+      if(playerStep === sequence.length){
+        level++;
+        best = Math.max(best, level-1);
+        updateStats();
+        showBanner('Nice! On to level ' + level, 'good');
+        inputLocked = true;
+        setTimeout(nextRound, 900);
+      }
+    } else {
+      showBanner('Not quite — the sequence resets. Try level ' + level + ' again', 'bad');
+      best = Math.max(best, level-1);
+      sequence = [];
+      level = 1;
+      score = Math.max(0, score-5);
+      updateStats();
+      inputLocked = true;
+      setTimeout(nextRound, 1200);
+    }
+  }
+
+  // ---------- INIT ----------
+  buildPiano();
+  resize();
+  animate();
+
+  // unlock audio context on first interaction (mobile requirement)
+  window.addEventListener('pointerdown', ()=>{ audioCtx(); }, {once:true});
+})();
+</script>
+</body>
+</html>
